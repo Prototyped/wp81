@@ -20,16 +20,16 @@ RUN set -eux; \
 
 FROM --platform=${TARGETPLATFORM} docker.io/debian/eol:slink AS setting_up
 
-COPY --from=staging /corel-debs/ /corel-debs/
+COPY --chown=0 --chmod=0755 runxwp.sh /usr/local/bin/runxwp.sh
 
-RUN --security=insecure set -eux; \
+RUN --mount=type=bind,from=staging,source=/corel-debs,target=/cdrom --security=insecure set -eux; \
     DEBIAN_FRONTEND=noninteractive; \
     export DEBIAN_FRONTEND; \
     cd /root; \
     apt-get -y update; \
     apt-get -y install groff xbase-clients perl cpp type1inst zlib1g xlib6g xfree86-common libc5 \
         xfonts-base xfonts-100dpi xfonts-75dpi; \
-    cd /corel-debs; \
+    cd /cdrom; \
     dpkg -i \
         dists/corellinux-1.2/corel/binary-i386/text/fonts-16_1.0-5.deb \
         dists/corellinux-1.2/corel/binary-i386/text/fonts-69_1.0-4.deb \
@@ -38,17 +38,10 @@ RUN --security=insecure set -eux; \
         dists/corellinux-1.2/corel/binary-i386/editors/wp-full_8.1-12_i386.deb; \
     cd /usr/lib/wp8/shbin10; \
     env PATH=$PATH:/usr/X11R6/bin:/usr/lib/wp8/wpbin:/usr/lib/wp8/shbin10 /usr/lib/wp8/shbin10/wpfi; \
-    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /corel-debs
-
-FROM --platform=${TARGETPLATFORM} scratch
-
-COPY --from=setting_up / /
-COPY --chown=0 --chmod=0755 runxwp.sh /usr/local/bin/runxwp.sh
-
-RUN --security=insecure set -eux; \
     useradd -m -s /bin/bash -c 'Docker user' docker; \
     passwd -d root; \
-    passwd -d docker
+    passwd -d docker; \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /corel-debs
 
 USER docker
 VOLUME /home/docker
